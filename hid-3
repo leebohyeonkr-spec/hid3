@@ -1,0 +1,411 @@
+import React, { useState, useRef } from "react";
+
+// 채팅(좌) + 내 데이터(우, 프로덕트 디자이너 지원 이력 16건).
+// 위 필터 + 아래 나열 그리드. 카드의 초록 → 아이콘/카드 클릭 → 자소서·결정흐름·이동.
+// 채팅에 JD 붙여넣기 → Claude가 참고할 조각을 찾아 카드에 '핏' 표시 + 빈칸(gap) 안내.
+
+const C = {
+  bg: "#EEF0F3", surface: "#FFFFFF", ink: "#1B2330", soft: "#5B6373",
+  faint: "#8A8F99", line: "#E3E6EB",
+  teal: "#1F7A63", tealFill: "#E5F1ED", tealLine: "#BFE0D6",
+  amber: "#9A6B12", amberFill: "#FAF0DC", amberLine: "#EAD6A8",
+};
+
+const mk = (id, company, position, date, type, summary, jasoseo, branch, pieces, chatLog) => ({
+  id, company, position, date, type, summary, jasoseo, branch, pieces,
+  chatExists: chatLog.length > 0, chatLog,
+});
+
+const APPS = [
+  mk("toss", "토스", "프로덕트 디자이너", "2024.05.10", "스타트업", "0→1·속도 중심",
+    "사용자 리서치를 기반으로 0→1 제품을 빠르게 디자인하고 주 단위로 반복한 경험을 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘0→1·속도’를 메인으로 분기", "전환 지표 사례 추가", "제출"],
+    [{ id: "toss-1", cat: "자기소개", text: "리서치 기반 0→1 제너럴리스트 디자이너" },
+     { id: "toss-2", cat: "프로젝트", text: "송금 온보딩 개선으로 전환율 18% 상승" }],
+    [{ from: "user", text: "토스 프로덕트 디자이너 지원. 0→1·속도로 가자." },
+     { from: "ai", text: "자기소개를 제너럴리스트형으로, 온보딩 전환 18% 프로젝트를 메인으로 올렸어요." }]),
+  mk("kakao", "카카오", "프로덕트 디자이너", "2024.02.20", "대기업", "대규모·시스템 중심",
+    "대규모 서비스의 디자인 시스템을 운영하고 일관성을 지킨 경험을 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘디자인 시스템’ 강조로 분기", "정보구조 개편 사례 추가", "제출"],
+    [{ id: "kakao-1", cat: "강점", text: "대규모 디자인 시스템 운영·일관성" },
+     { id: "kakao-2", cat: "프로젝트", text: "메인 서비스 정보구조 개편" }],
+    [{ from: "user", text: "카카오 지원. 디자인 시스템 경험을 앞세우고 싶어." },
+     { from: "ai", text: "강점을 ‘디자인 시스템 운영’으로, 정보구조 개편 프로젝트를 함께 묶었어요." }]),
+  mk("baemin", "배달의민족", "프로덕트 디자이너", "2024.01.15", "스타트업", "실행·반복 중심",
+    "주 단위 사용성 테스트로 빠르게 가설을 검증하며 플로우를 개선한 경험을 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘빠른 실행’ 강조로 분기", "주문 플로우 사례 추가", "제출"],
+    [{ id: "baemin-1", cat: "강점", text: "주 단위 사용성 테스트 운영" },
+     { id: "baemin-2", cat: "프로젝트", text: "주문 플로우 리디자인" }],
+    [{ from: "user", text: "배민 지원. 빠른 실행·반복을 보여주고 싶어." },
+     { from: "ai", text: "강점을 ‘주 단위 사용성 테스트’로 잡았어요." }]),
+  mk("daangn", "당근", "프로덕트 디자이너", "2024.03.28", "스타트업", "커뮤니티·로컬 중심",
+    "로컬 사용자 리서치를 바탕으로 커뮤니티 경험을 설계한 사례를 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘리서치·커뮤니티’ 강조로 분기", "피드 개선 사례 추가", "제출"],
+    [{ id: "daangn-1", cat: "자기소개", text: "로컬 사용자 리서치 기반 디자이너" },
+     { id: "daangn-2", cat: "프로젝트", text: "동네생활 피드 탐색 개선" }],
+    [{ from: "user", text: "당근 지원. 리서치 기반 커뮤니티 경험으로." },
+     { from: "ai", text: "자기소개를 리서치 중심으로, 피드 개선 프로젝트를 올렸어요." }]),
+  mk("coupang", "쿠팡", "프로덕트 디자이너", "2023.12.05", "대기업", "데이터·전환 중심",
+    "데이터 기반 A/B 실험으로 전환을 개선한 경험을 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘데이터·전환’ 강조로 분기", "체크아웃 사례 추가", "제출"],
+    [{ id: "coupang-1", cat: "강점", text: "데이터 기반 A/B 실험·검증" },
+     { id: "coupang-2", cat: "프로젝트", text: "체크아웃 전환 개선" }],
+    []),
+  mk("naver", "네이버", "프로덕트 디자이너", "2024.04.02", "대기업", "접근성·표준 중심",
+    "접근성과 표준을 준수하며 대규모 화면을 일관되게 설계한 경험을 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘접근성·표준’ 강조로 분기", "검색 UI 표준화 추가", "제출"],
+    [{ id: "naver-1", cat: "강점", text: "접근성·표준 준수 설계" },
+     { id: "naver-2", cat: "프로젝트", text: "검색 결과 UI 표준화" }],
+    [{ from: "user", text: "네이버 지원. 접근성·표준 경험으로 가자." },
+     { from: "ai", text: "강점을 ‘접근성·표준 준수’로 확정했어요." }]),
+  mk("line", "라인", "프로덕트 디자이너", "2023.11.18", "대기업", "글로벌·협업 중심",
+    "다국가 팀과 협업해 글로벌 기능을 디자인한 경험을 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘글로벌 협업’ 강조로 분기", "메신저 기능 사례 추가", "제출"],
+    [{ id: "line-1", cat: "강점", text: "다국가 팀 협업" },
+     { id: "line-2", cat: "프로젝트", text: "글로벌 메신저 기능 디자인" }],
+    []),
+  mk("zigbang", "직방", "프로덕트 디자이너", "2024.02.08", "스타트업", "탐색·정보구조 중심",
+    "복잡한 매물 탐색 플로우를 단순하게 구조화한 경험을 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘정보구조 단순화’ 강조로 분기", "탐색 플로우 사례 추가", "제출"],
+    [{ id: "zigbang-1", cat: "프로젝트", text: "매물 탐색 플로우 개선" },
+     { id: "zigbang-2", cat: "강점", text: "복잡한 정보구조 단순화" }],
+    [{ from: "user", text: "직방 지원. 정보구조 단순화 경험으로." },
+     { from: "ai", text: "탐색 플로우 개선 프로젝트를 메인으로 올렸어요." }]),
+  mk("ohou", "오늘의집", "프로덕트 디자이너", "2024.05.22", "스타트업", "커머스·콘텐츠 중심",
+    "콘텐츠와 커머스를 연결하는 경험을 설계한 사례를 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘콘텐츠-커머스’ 강조로 분기", "연결 설계 사례 추가", "제출"],
+    [{ id: "ohou-1", cat: "프로젝트", text: "콘텐츠–커머스 연결 플로우 설계" },
+     { id: "ohou-2", cat: "자기소개", text: "콘텐츠 감각을 갖춘 프로덕트 디자이너" }],
+    []),
+  mk("musinsa", "무신사", "프로덕트 디자이너", "2023.10.30", "스타트업", "커머스·브랜드 중심",
+    "브랜드 톤을 지키면서 상품 경험을 개선한 사례를 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘브랜드·커머스’ 강조로 분기", "상품 상세 사례 추가", "제출"],
+    [{ id: "musinsa-1", cat: "프로젝트", text: "상품 상세 리디자인" },
+     { id: "musinsa-2", cat: "강점", text: "브랜드 톤 유지 설계" }],
+    [{ from: "user", text: "무신사 지원. 브랜드 톤 유지 경험으로." },
+     { from: "ai", text: "상품 상세 리디자인을 메인 프로젝트로 올렸어요." }]),
+  mk("yanolja", "야놀자", "프로덕트 디자이너", "2024.03.12", "대기업", "예약·플로우 중심",
+    "복잡한 예약 플로우를 단순화한 경험을 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘플로우 구조화’ 강조로 분기", "예약 단순화 사례 추가", "제출"],
+    [{ id: "yanolja-1", cat: "프로젝트", text: "예약 플로우 단순화" },
+     { id: "yanolja-2", cat: "강점", text: "복잡한 플로우 구조화" }],
+    []),
+  mk("kurly", "컬리", "프로덕트 디자이너", "2023.09.20", "스타트업", "신뢰·정보 중심",
+    "사용자 신뢰를 높이는 상품 정보를 설계한 사례를 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘신뢰 설계’ 강조로 분기", "상품 정보 사례 추가", "제출"],
+    [{ id: "kurly-1", cat: "프로젝트", text: "상품 신뢰 정보 설계" },
+     { id: "kurly-2", cat: "강점", text: "사용자 신뢰를 높이는 디자인" }],
+    []),
+  mk("tossinvest", "토스증권", "프로덕트 디자이너", "2024.04.18", "스타트업", "금융·시각화 중심",
+    "복잡한 금융 데이터를 쉽게 시각화한 경험을 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘데이터 시각화’ 강조로 분기", "투자 온보딩 사례 추가", "제출"],
+    [{ id: "tossinvest-1", cat: "강점", text: "금융 데이터 시각화" },
+     { id: "tossinvest-2", cat: "프로젝트", text: "투자 온보딩 설계" }],
+    [{ from: "user", text: "토스증권 지원. 금융 데이터 시각화 경험으로." },
+     { from: "ai", text: "강점을 ‘금융 데이터 시각화’로, 투자 온보딩 프로젝트를 묶었어요." }]),
+  mk("banksalad", "뱅크샐러드", "프로덕트 디자이너", "2023.12.22", "스타트업", "데이터·자산 중심",
+    "복잡한 자산 데이터를 한눈에 보이게 구조화한 사례를 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘데이터 구조화’ 강조로 분기", "자산 대시보드 사례 추가", "제출"],
+    [{ id: "banksalad-1", cat: "프로젝트", text: "자산 대시보드 정보구조 설계" },
+     { id: "banksalad-2", cat: "강점", text: "복잡한 데이터 시각화" }],
+    []),
+  mk("samsung", "삼성전자", "UX 디자이너", "2024.01.30", "대기업", "대규모·일관성 중심",
+    "여러 디바이스에서 일관된 UX를 유지하기 위한 시스템을 만든 경험을 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘일관성·시스템’ 강조로 분기", "가전 UX 가이드 사례 추가", "제출"],
+    [{ id: "samsung-1", cat: "강점", text: "디바이스 간 일관성·시스템" },
+     { id: "samsung-2", cat: "프로젝트", text: "가전 UX 가이드 수립" }],
+    [{ from: "user", text: "삼성 UX 지원. 일관성·시스템 경험으로." },
+     { from: "ai", text: "강점을 ‘디바이스 일관성’으로 확정했어요." }]),
+  mk("ridi", "리디", "프로덕트 디자이너", "2023.11.05", "스타트업", "콘텐츠·몰입 중심",
+    "몰입형 리딩 경험을 개선한 사례를 중심으로 작성했습니다.",
+    ["원본에서 시작", "‘몰입 경험’ 강조로 분기", "리딩 경험 사례 추가", "제출"],
+    [{ id: "ridi-1", cat: "프로젝트", text: "리딩 경험 개선" },
+     { id: "ridi-2", cat: "강점", text: "몰입형 UI 설계" }],
+    []),
+];
+
+const ALL_PIECES = APPS.flatMap((a) => a.pieces.map((p) => ({ ...p, company: a.company })));
+
+const SYSTEM =
+  "당신은 주니어 프로덕트 디자이너의 이력서 보조입니다. 사용자가 채용공고(JD)를 붙여넣거나 지원 요청을 하면, 아래 '과거 조각 목록'을 보고 다음을 합니다.\n" +
+  "1. 이 JD에 참고하면 좋을 조각의 id를 matched 배열에 담습니다.\n" +
+  "2. JD가 요구하지만 조각에 마땅한 게 없는 핵심 요건을 gaps 배열(한국어 짧은 문구)에 담습니다. 없으면 빈 배열.\n" +
+  "3. reply에 한국어 2~3문장: 어떤 조각을 왜 참고하면 좋은지, 빈칸이 있으면 솔직히 짚습니다. 억지로 매칭하지 말고 안 맞으면 gaps로 보냅니다.\n" +
+  "반드시 아래 JSON 객체 하나만 출력하세요. 코드펜스(```)나 다른 설명을 붙이지 마세요.\n" +
+  '{"reply": string, "matched": string[], "gaps": string[]}\n\n' +
+  "과거 조각 목록:\n" +
+  ALL_PIECES.map((p) => `[${p.id}] (${p.company}·${p.cat}) ${p.text}`).join("\n");
+
+const EXAMPLES = [
+  { label: "토스 프로덕트 디자이너", jd: "토스 프로덕트 디자이너. 0→1 제품을 사용자 리서치 기반으로 빠르게 디자인하고, 주 단위로 실험·반복하며 전환을 개선할 분." },
+  { label: "카카오 프로덕트 디자이너", jd: "카카오 프로덕트 디자이너. 대규모 서비스의 디자인 시스템 운영, 접근성·일관성, 복잡한 정보구조 설계 경험을 갖춘 분." },
+  { label: "브랜드 디자이너(그래픽)", jd: "브랜드 디자이너. 브랜드 아이덴티티, 그래픽·모션, 키비주얼과 캠페인 디자인, 일러스트·타이포그래피 역량을 갖춘 분." },
+];
+
+const FILTERS = [
+  { key: "all", label: "전체" },
+  { key: "fit", label: "핏" },
+  { key: "대기업", label: "대기업" },
+  { key: "스타트업", label: "스타트업" },
+];
+
+export default function App() {
+  const [messages, setMessages] = useState([
+    { from: "ai", text: "지원할 회사의 JD를 붙여넣어 보세요. 과거 16건 중 참고할 조각을 찾아 오른쪽에서 ‘핏’으로 표시하고, 비는 부분도 짚어드릴게요." },
+  ]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [matched, setMatched] = useState([]);
+  const [gaps, setGaps] = useState([]);
+  const [openApp, setOpenApp] = useState(null);
+  const [jumpedTo, setJumpedTo] = useState(null);
+  const [filter, setFilter] = useState("all");
+  const bodyRef = useRef(null);
+
+  const isMatched = (id) => matched.includes(id);
+  const matchCount = (app) => app.pieces.filter((p) => isMatched(p.id)).length;
+
+  function scrollChat() { if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight; }
+
+  function goToChat(app) {
+    if (!app.chatExists) return;
+    setMessages([{ from: "sys", text: `${app.company} 지원 대화로 이동했어요 · ${app.date}` }, ...app.chatLog]);
+    setJumpedTo(app.id);
+    setOpenApp(null);
+    setTimeout(scrollChat, 0);
+  }
+
+  async function send(textArg) {
+    const text = (textArg ?? input).trim();
+    if (!text || loading) return;
+    setMessages((p) => [...p, { from: "user", text: text.length > 140 ? text.slice(0, 140) + " …(JD)" : text }]);
+    setInput("");
+    setLoading(true);
+    setTimeout(scrollChat, 0);
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: 1000, system: SYSTEM, messages: [{ role: "user", content: text }] }),
+      });
+      const data = await res.json();
+      const raw = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
+      let clean = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
+      let parsed;
+      try { parsed = JSON.parse(clean); }
+      catch (e) { const m = clean.match(/\{[\s\S]*\}/); parsed = m ? JSON.parse(m[0]) : { reply: clean, matched: [], gaps: [] }; }
+      setMessages((p) => [...p, { from: "ai", text: parsed.reply || "(찾았어요)" }]);
+      setMatched(Array.isArray(parsed.matched) ? parsed.matched : []);
+      setGaps(Array.isArray(parsed.gaps) ? parsed.gaps : []);
+      if (Array.isArray(parsed.matched) && parsed.matched.length > 0) setFilter("fit");
+    } catch (err) {
+      setMessages((p) => [...p, { from: "ai", text: "응답을 가져오지 못했어요. 잠시 후 다시 시도해 주세요." }]);
+    } finally {
+      setLoading(false);
+      setTimeout(scrollChat, 0);
+    }
+  }
+
+  let list = [...APPS].sort((a, b) => (a.date < b.date ? 1 : -1));
+  if (filter === "fit") list = list.filter((a) => matchCount(a) > 0);
+  else if (filter === "대기업" || filter === "스타트업") list = list.filter((a) => a.type === filter);
+
+  const css = `
+  .root{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:${C.ink};
+    background:${C.bg};border-radius:14px;border:1px solid ${C.line};overflow:hidden;
+    display:grid;grid-template-columns:370px 1fr;height:680px;}
+  @media(max-width:840px){.root{grid-template-columns:1fr;height:auto;}}
+
+  .chat{display:flex;flex-direction:column;background:#F7F8FA;border-right:1px solid ${C.line};min-height:0;}
+  .chead{padding:13px 18px;border-bottom:1px solid ${C.line};}
+  .eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:${C.faint};margin:0 0 3px;}
+  .ctitle{font-size:15px;font-weight:600;margin:0;}
+  .cbody{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;}
+  .bub{max-width:90%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.55;white-space:pre-wrap;}
+  .bub.user{align-self:flex-end;background:${C.ink};color:#fff;border-bottom-right-radius:4px;}
+  .bub.ai{align-self:flex-start;background:#fff;border:1px solid ${C.line};border-bottom-left-radius:4px;}
+  .sys{align-self:center;font-size:11px;color:${C.teal};background:${C.tealFill};border:1px solid ${C.tealLine};padding:4px 10px;border-radius:999px;}
+  .typing{align-self:flex-start;font-size:12px;color:${C.faint};padding:4px 6px;}
+  .ex{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 8px;}
+  .ex button{font-size:11px;color:${C.teal};background:${C.tealFill};border:1px solid ${C.tealLine};border-radius:999px;padding:5px 10px;cursor:pointer;}
+  .cfoot{display:flex;gap:8px;padding:12px 14px;border-top:1px solid ${C.line};background:#fff;align-items:flex-end;}
+  .cfoot textarea{flex:1;resize:none;border:1px solid ${C.line};border-radius:10px;padding:9px 11px;font-size:13px;font-family:inherit;line-height:1.5;height:42px;max-height:120px;outline:none;color:${C.ink};}
+  .cfoot textarea:focus{border-color:${C.tealLine};box-shadow:0 0 0 3px ${C.tealFill};}
+  .cfoot button{border:none;background:${C.teal};color:#fff;font-weight:600;font-size:13px;border-radius:10px;padding:10px 14px;cursor:pointer;height:42px;}
+  .cfoot button:disabled{opacity:.45;cursor:not-allowed;}
+
+  .work{position:relative;min-width:0;overflow:hidden;display:flex;flex-direction:column;background:${C.bg};}
+  .whead{padding:15px 20px 6px;}
+  .wtitle{font-size:13px;font-weight:600;margin:0;}
+  .wsub{font-size:11px;color:${C.faint};}
+  .fbar{display:flex;gap:7px;padding:8px 20px 4px;flex-wrap:wrap;}
+  .fchip{font-size:12px;font-weight:500;border:1px solid ${C.line};background:#fff;color:${C.soft};padding:5px 12px;border-radius:999px;cursor:pointer;}
+  .fchip.on{background:${C.ink};color:#fff;border-color:${C.ink};font-weight:600;}
+  .gapbar{margin:6px 20px 0;background:${C.amberFill};border:1px solid ${C.amberLine};border-radius:10px;padding:8px 12px;font-size:12px;color:${C.amber};line-height:1.5;}
+  .gapbar b{font-weight:700;}
+  .gridwrap{flex:1;overflow-y:auto;padding:10px 20px 20px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:12px;}
+  .empty{font-size:13px;color:${C.faint};text-align:center;padding:30px 10px;}
+  .acard{background:#fff;border:1px solid ${C.line};border-radius:12px;padding:13px 14px;cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s;}
+  .acard:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(27,35,48,.07);border-color:${C.tealLine};}
+  .acard.hit{border-color:${C.teal};box-shadow:0 0 0 1.5px ${C.teal};}
+  .acard.jumped{border-color:${C.ink};}
+  .ac-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+  .ac-co{font-size:14.5px;font-weight:700;margin:0;}
+  .ac-pos{font-size:11.5px;color:${C.soft};margin:2px 0 0;}
+  .ac-fit{font-size:10px;font-weight:700;color:${C.teal};background:${C.tealFill};border:1px solid ${C.tealLine};border-radius:999px;padding:2px 7px;white-space:nowrap;}
+  .ac-meta{display:flex;gap:7px;align-items:center;margin:8px 0 7px;}
+  .ac-date{font-size:11px;color:${C.faint};}
+  .ac-type{font-size:10px;font-weight:600;color:${C.soft};background:${C.bg};border-radius:999px;padding:2px 8px;}
+  .ac-sum{font-size:12px;color:${C.ink};line-height:1.4;}
+  .ac-foot{display:flex;align-items:center;justify-content:space-between;margin-top:11px;padding-top:9px;border-top:1px solid ${C.line};}
+  .ac-cnt{font-size:11px;color:${C.faint};}
+  .ac-dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px;}
+  .ac-go{flex:0 0 auto;width:30px;height:30px;border-radius:50%;background:${C.teal};color:#fff;border:none;
+    display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;cursor:pointer;transition:transform .12s;}
+  .ac-go:hover{transform:translateX(2px);}
+
+  .panel{position:absolute;inset:0;background:#fff;display:flex;flex-direction:column;animation:slin .18s ease;}
+  @keyframes slin{from{transform:translateX(14px);opacity:0}to{transform:translateX(0);opacity:1}}
+  .phead{display:flex;align-items:flex-start;justify-content:space-between;padding:18px 22px 12px;border-bottom:1px solid ${C.line};}
+  .pco{font-size:18px;font-weight:700;margin:0;}
+  .ppos{font-size:13px;color:${C.soft};margin:3px 0 0;}
+  .pdate{font-size:12px;color:${C.faint};margin:6px 0 0;}
+  .pclose{border:1px solid ${C.line};background:#fff;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:16px;color:${C.soft};line-height:1;}
+  .pbody{flex:1;overflow-y:auto;padding:18px 22px;}
+  .plabel{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:${C.faint};margin:0 0 7px;}
+  .pblock{margin-bottom:20px;}
+  .pjaso{font-size:13.5px;line-height:1.7;color:${C.ink};background:${C.bg};border-radius:10px;padding:12px 14px;}
+  .branch{position:relative;padding-left:18px;}
+  .bstep{position:relative;font-size:13px;line-height:1.5;color:${C.ink};padding:0 0 12px;}
+  .bstep:last-child{padding-bottom:0;}
+  .bstep::before{content:"";position:absolute;left:-14px;top:4px;width:8px;height:8px;border-radius:50%;background:${C.teal};}
+  .bstep::after{content:"";position:absolute;left:-10.5px;top:12px;width:1px;height:calc(100% - 4px);background:${C.tealLine};}
+  .bstep:last-child::after{display:none;}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .chip{font-size:12px;color:${C.soft};background:${C.bg};border:1px solid ${C.line};border-radius:999px;padding:5px 11px;}
+  .chip.lit{color:${C.teal};background:${C.tealFill};border-color:${C.tealLine};font-weight:600;}
+  .pfoot{padding:14px 22px;border-top:1px solid ${C.line};}
+  .goto{width:100%;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;color:#fff;background:${C.teal};cursor:pointer;}
+  .goto:disabled{background:${C.bg};color:${C.faint};cursor:not-allowed;border:1px solid ${C.line};}
+  .nochat{font-size:12px;color:${C.faint};text-align:center;margin-top:7px;}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;}}
+  `;
+
+  return (
+    <div>
+      <style>{css}</style>
+      <div className="root">
+        {/* LEFT — CHAT */}
+        <div className="chat">
+          <div className="chead">
+            <p className="eyebrow">working surface · JD 붙여넣기</p>
+            <p className="ctitle">채팅</p>
+          </div>
+          <div className="cbody" ref={bodyRef}>
+            {messages.map((m, i) =>
+              m.from === "sys" ? <div key={i} className="sys">{m.text}</div> : <div key={i} className={`bub ${m.from}`}>{m.text}</div>
+            )}
+            {loading && <div className="typing">참고할 조각을 찾는 중…</div>}
+          </div>
+          {messages.length <= 1 && (
+            <div className="ex">
+              {EXAMPLES.map((e, i) => <button key={i} onClick={() => send(e.jd)}>{e.label}</button>)}
+            </div>
+          )}
+          <div className="cfoot">
+            <textarea value={input} onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
+              placeholder="지원할 회사의 JD를 붙여넣어 보세요…" />
+            <button onClick={() => send()} disabled={loading || !input.trim()}>찾기</button>
+          </div>
+        </div>
+
+        {/* RIGHT — DATA LIST */}
+        <div className="work">
+          <div className="whead">
+            <p className="wtitle">내 데이터 · 프로덕트 디자이너 지원 이력 {APPS.length}</p>
+            <span className="wsub">JD를 붙이면 참고할 조각이 ‘핏’으로 떠요 · 초록 → 으로 출처·결정 흐름·이동</span>
+          </div>
+          <div className="fbar">
+            {FILTERS.map((f) => (
+              <button key={f.key} className={`fchip ${filter === f.key ? "on" : ""}`} onClick={() => setFilter(f.key)}>{f.label}</button>
+            ))}
+          </div>
+          {gaps.length > 0 && (
+            <div className="gapbar"><b>빈칸</b> — JD가 원하지만 내 조각엔 없는 것: {gaps.join(" · ")}. 새로 쓰거나 가장 가까운 걸 각색해야 해요.</div>
+          )}
+          <div className="gridwrap">
+            {list.length === 0 ? (
+              <div className="empty">{filter === "fit" ? "아직 핏이 없어요. 왼쪽에 JD를 붙여넣어 보세요." : "해당하는 지원 이력이 없어요."}</div>
+            ) : (
+              <div className="grid">
+                {list.map((app) => {
+                  const mc = matchCount(app);
+                  return (
+                    <div key={app.id} className={`acard ${mc > 0 ? "hit" : ""} ${jumpedTo === app.id ? "jumped" : ""}`} onClick={() => setOpenApp(app)}>
+                      <div className="ac-top">
+                        <div>
+                          <p className="ac-co">{app.company}</p>
+                          <p className="ac-pos">{app.position}</p>
+                        </div>
+                        {mc > 0 && <span className="ac-fit">핏 {mc}</span>}
+                      </div>
+                      <div className="ac-meta">
+                        <span className="ac-date">{app.date}</span>
+                        <span className="ac-type">{app.type}</span>
+                      </div>
+                      <div className="ac-sum">{app.summary}</div>
+                      <div className="ac-foot">
+                        <span className="ac-cnt">
+                          <span className="ac-dot" style={{ background: app.chatExists ? C.teal : C.line }} />
+                          조각 {app.pieces.length} · {app.chatExists ? "채팅 있음" : "채팅 없음"}
+                        </span>
+                        <button className="ac-go" aria-label="자세히 보기" onClick={(e) => { e.stopPropagation(); setOpenApp(app); }}>→</button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {openApp && (
+            <div className="panel">
+              <div className="phead">
+                <div>
+                  <p className="pco">{openApp.company}</p>
+                  <p className="ppos">{openApp.position} · {openApp.type}</p>
+                  <p className="pdate">지원일 {openApp.date}</p>
+                </div>
+                <button className="pclose" onClick={() => setOpenApp(null)} aria-label="닫기">×</button>
+              </div>
+              <div className="pbody">
+                <div className="pblock">
+                  <p className="plabel">자소서 원본</p>
+                  <div className="pjaso">{openApp.jasoseo}</div>
+                </div>
+                <div className="pblock">
+                  <p className="plabel">결정 흐름 (branch)</p>
+                  <div className="branch">{openApp.branch.map((b, i) => <div className="bstep" key={i}>{b}</div>)}</div>
+                </div>
+                <div className="pblock">
+                  <p className="plabel">이 지원에서 만든 조각 {matched.length > 0 ? "· 빛나는 건 이번 JD와 매칭" : ""}</p>
+                  <div className="chips">
+                    {openApp.pieces.map((p) => <span className={`chip ${isMatched(p.id) ? "lit" : ""}`} key={p.id}>{p.cat} · {p.text}</span>)}
+                  </div>
+                </div>
+              </div>
+              <div className="pfoot">
+                <button className="goto" disabled={!openApp.chatExists} onClick={() => goToChat(openApp)}>
+                  {openApp.chatExists ? "그 채팅방으로 이동 →" : "채팅방이 남아 있지 않음"}
+                </button>
+                {!openApp.chatExists && <p className="nochat">이 지원의 대화는 보관 기간이 지나 사라졌어요. 자소서 원본과 결정 흐름은 그대로 남아 있어요.</p>}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
